@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>Race with Soumya</title>
+
+    <!-- MEDIAPIPE -->
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <!-- FONT -->
+
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family:'Orbitron',sans-serif;
+        }
+
+        body{
+
+            overflow:hidden;
+            background:black;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            height:100vh;
+
+        }
+
+        #gameContainer{
+
+            position:relative;
+            width:640px;
+            height:480px;
+
+            border-radius:25px;
+
+            overflow:hidden;
+
+            box-shadow:
+            0 0 20px #00ffff,
+            0 0 50px #00ffff55,
+            inset 0 0 20px #00ffff33;
+
+            border:2px solid #00ffff;
+
+        }
+
+        canvas{
+
+            width:100%;
+            height:100%;
+            display:block;
+            background:black;
+
+        }
+
+        #video{
+            display:none;
+        }
+
+        #loading{
+
+            position:absolute;
+            top:50%;
+            left:50%;
+            transform:translate(-50%,-50%);
+
+            color:white;
+            font-size:28px;
+
+            z-index:100;
+
+            text-shadow:
+            0 0 10px cyan,
+            0 0 30px cyan;
+
+        }
+
+        .hud{
+
+            position:absolute;
+            top:15px;
+            left:15px;
+
+            display:flex;
+            flex-direction:column;
+            gap:10px;
+
+            z-index:50;
+
+        }
+
+        .panel{
+
+            padding:10px 20px;
+
+            border-radius:15px;
+
+            background:rgba(0,0,0,0.45);
+
+            backdrop-filter:blur(10px);
+
+            border:1px solid rgba(255,255,255,0.2);
+
+            color:white;
+
+            font-size:18px;
+
+            box-shadow:
+            0 0 15px rgba(0,255,255,0.3);
+
+        }
+
+        .topButtons{
+
+            position:absolute;
+
+            top:15px;
+            right:15px;
+
+            display:flex;
+            gap:10px;
+
+            z-index:50;
+
+        }
+
+        .gameBtn{
+
+            padding:12px 20px;
+
+            border:none;
+
+            border-radius:15px;
+
+            color:white;
+
+            font-size:15px;
+
+            font-weight:bold;
+
+            cursor:pointer;
+
+            backdrop-filter:blur(10px);
+
+            transition:0.2s;
+
+            box-shadow:
+            0 5px 15px rgba(0,0,0,0.5);
+
+        }
+
+        .pauseBtn{
+
+            background:
+            linear-gradient(145deg,#ffe600,#ff9900);
+
+            color:black;
+
+        }
+
+        .quitBtn{
+
+            background:
+            linear-gradient(145deg,#ff004c,#8b0000);
+
+        }
+
+        .gameBtn:hover{
+
+            transform:translateY(-2px) scale(1.05);
+
+        }
+
+        .menu{
+
+            position:absolute;
+
+            top:50%;
+            left:50%;
+
+            transform:translate(-50%,-50%);
+
+            text-align:center;
+
+            z-index:100;
+
+        }
+
+        .title{
+
+            color:#00ffff;
+
+            font-size:55px;
+
+            margin-bottom:30px;
+
+            text-shadow:
+            0 0 10px cyan,
+            0 0 30px cyan,
+            0 0 60px cyan;
+
+        }
+
+        .menuBtn{
+
+            margin-top:15px;
+
+            width:260px;
+
+            padding:18px;
+
+            border:none;
+
+            border-radius:18px;
+
+            font-size:20px;
+
+            font-weight:bold;
+
+            color:white;
+
+            cursor:pointer;
+
+            transition:0.2s;
+
+            box-shadow:
+            0 10px 25px rgba(0,0,0,0.5);
+
+        }
+
+        .startBtn{
+
+            background:
+            linear-gradient(145deg,#00ff88,#009944);
+
+        }
+
+        .restartBtn{
+
+            background:
+            linear-gradient(145deg,#00e1ff,#0066ff);
+
+        }
+
+        .exitBtn{
+
+            background:
+            linear-gradient(145deg,#ff004c,#990000);
+
+        }
+
+        .resumeBtn{
+
+            background:
+            linear-gradient(145deg,#00ff88,#009944);
+
+        }
+
+        .menuBtn:hover{
+
+            transform:
+            translateY(-3px)
+            scale(1.05);
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <div id="gameContainer">
+
+        <div id="loading">
+            Allow Camera Access...
+        </div>
+
+        <video id="video"
+            autoplay
+            playsinline>
+        </video>
+
+        <canvas id="gameCanvas"
+            width="640"
+            height="480">
+        </canvas>
+
+        <!-- HUD -->
+
+        <div class="hud">
+
+            <div class="panel" id="scoreBox">
+                SCORE : 0
+            </div>
+
+            <div class="panel" id="speedBox">
+                SPEED : 8
+            </div>
+
+        </div>
+
+        <!-- TOP BUTTONS -->
+
+        <div class="topButtons">
+
+            <button class="gameBtn pauseBtn"
+                onclick="pauseGame()">
+                PAUSE
+            </button>
+
+            <button class="gameBtn quitBtn"
+                onclick="location.reload()">
+                QUIT
+            </button>
+
+        </div>
+
+        <!-- MENU -->
+
+        <div class="menu" id="menu">
+
+            <div class="title">
+                AI HIGHWAY RACER
+            </div>
+
+            <button class="menuBtn startBtn"
+                onclick="startGame()">
+                START GAME
+            </button>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        // =========================
+        // CANVAS
+        // =========================
+
+        const canvas =
+            document.getElementById("gameCanvas");
+
+        const ctx =
+            canvas.getContext("2d");
+
+        const WIDTH = canvas.width;
+        const HEIGHT = canvas.height;
+
+        // =========================
+        // IMAGES
+        // =========================
+
+        const road = new Image();
+        road.src = "road.png";
+
+        const player = new Image();
+        player.src = "car.png";
+
+        const blue = new Image();
+        blue.src = "blue.png";
+
+        const ash = new Image();
+        ash.src = "ash.png";
+
+        const red = new Image();
+        red.src = "red.png";
+
+        const white = new Image();
+        white.src = "white.png";
+
+        // =========================
+        // MUSIC
+        // =========================
+
+        const music =
+            new Audio("music.mp3");
+
+        music.loop = true;
+        music.volume = 0.4;
+
+        // =========================
+        // VALUES
+        // =========================
+
+        let playerX = 280;
+        let playerY = 320;
+
+        let score = 0;
+        let speed = 8;
+
+        let roadY = 0;
+
+        let paused = false;
+        let gameOver = false;
+        let gameStarted = false;
+
+        // =========================
+        // LANES
+        // =========================
+
+        const leftLanes = [170,255];
+        const rightLanes = [340,430];
+
+        // =========================
+        // TRAFFIC
+        // =========================
+
+        const leftCars = [blue,ash];
+        const rightCars = [red,white];
+
+        const leftTraffic = [];
+        const rightTraffic = [];
+
+        for(let i=0;i<3;i++){
+
+            leftTraffic.push({
+
+                x:leftLanes[
+                    Math.floor(Math.random()*2)
+                ],
+
+                y:-400-(i*300),
+
+                img:leftCars[
+                    Math.floor(Math.random()*2)
+                ]
+
+            });
+
+        }
+
+        for(let i=0;i<3;i++){
+
+            rightTraffic.push({
+
+                x:rightLanes[
+                    Math.floor(Math.random()*2)
+                ],
+
+                y:-1000-(i*350),
+
+                img:rightCars[
+                    Math.floor(Math.random()*2)
+                ]
+
+            });
+
+        }
+
+        // =========================
+        // HAND TRACKING
+        // =========================
+
+        let fingerX = 0;
+        let fingerY = 0;
+
+        const video =
+            document.getElementById("video");
+
+        const hands = new Hands({
+
+            locateFile:(file)=>{
+
+                return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+
+            }
+
+        });
+
+        hands.setOptions({
+
+            maxNumHands:1,
+            modelComplexity:1,
+            minDetectionConfidence:0.7,
+            minTrackingConfidence:0.7
+
+        });
+
+        hands.onResults(results=>{
+
+            if(results.multiHandLandmarks &&
+               results.multiHandLandmarks.length > 0){
+
+                const hand =
+                    results.multiHandLandmarks[0];
+
+                fingerX =
+                    WIDTH -
+                    (hand[8].x * WIDTH);
+
+                fingerY =
+                    hand[8].y * HEIGHT;
+
+            }
+
+        });
+
+        const camera =
+            new Camera(video,{
+
+            onFrame:async()=>{
+
+                await hands.send({
+                    image:video
+                });
+
+            },
+
+            width:640,
+            height:480
+
+        });
+
+        camera.start().then(()=>{
+
+            document.getElementById(
+                "loading"
+            ).style.display="none";
+
+        });
+
+        // =========================
+        // START GAME
+        // =========================
+
+        function startGame(){
+
+            gameStarted = true;
+
+            document.getElementById(
+                "menu"
+            ).style.display="none";
+
+            music.play();
+
+        }
+
+        // =========================
+        // PAUSE
+        // =========================
+
+        function pauseGame(){
+
+            if(gameStarted && !gameOver){
+
+                paused = !paused;
+
+            }
+
+        }
+
+        // =========================
+        // COLLISION
+        // =========================
+
+        function collide(ax,ay,aw,ah,
+                         bx,by,bw,bh){
+
+            return(
+
+                ax + 15 < bx + bw - 15 &&
+                ax + aw - 15 > bx + 15 &&
+                ay + 15 < by + bh - 15 &&
+                ay + ah - 15 > by + 15
+
+            );
+
+        }
+
+        // =========================
+        // GAME OVER SCREEN
+        // =========================
+
+        function showGameOver(){
+
+            const menu =
+            document.getElementById("menu");
+
+            menu.style.display="block";
+
+            menu.innerHTML = `
+
+                <div class="title">
+                    GAME OVER
+                </div>
+
+                <div style="
+                    color:white;
+                    font-size:28px;
+                    margin-bottom:20px;
+                ">
+                    SCORE : ${score}
+                </div>
+
+                <button class="menuBtn restartBtn"
+                    onclick="restartGame()">
+
+                    RESTART
+
+                </button>
+
+                <br>
+
+                <button class="menuBtn exitBtn"
+                    onclick="location.reload()">
+
+                    QUIT
+
+                </button>
+
+            `;
+
+        }
+
+        // =========================
+        // RESTART
+        // =========================
+
+        function restartGame(){
+
+            score = 0;
+            speed = 8;
+
+            playerX = 280;
+
+            gameOver = false;
+
+            document.getElementById(
+                "menu"
+            ).style.display="none";
+
+            leftTraffic.forEach((car,i)=>{
+
+                car.y = -400-(i*300);
+
+            });
+
+            rightTraffic.forEach((car,i)=>{
+
+                car.y = -1000-(i*350);
+
+            });
+
+        }
+
+        // =========================
+        // GAME LOOP
+        // =========================
+
+        function gameLoop(){
+
+            ctx.clearRect(
+                0,0,
+                WIDTH,HEIGHT
+            );
+
+            if(gameStarted){
+
+                // ROAD
+
+                roadY += speed;
+
+                if(roadY >= HEIGHT){
+
+                    roadY = 0;
+
+                }
+
+                ctx.drawImage(
+                    road,
+                    0,
+                    roadY,
+                    WIDTH,
+                    HEIGHT
+                );
+
+                ctx.drawImage(
+                    road,
+                    0,
+                    roadY - HEIGHT,
+                    WIDTH,
+                    HEIGHT
+                );
+
+                // PLAYER
+
+                if(!paused && !gameOver){
+
+                    if(fingerX !== 0){
+
+                        playerX = fingerX - 40;
+
+                    }
+
+                }
+
+                // LIMIT
+
+                if(playerX < 120)
+                    playerX = 120;
+
+                if(playerX > 440)
+                    playerX = 440;
+
+                // DRAW PLAYER
+
+                ctx.drawImage(
+                    player,
+                    playerX,
+                    playerY,
+                    80,
+                    120
+                );
+
+                // TRAFFIC
+
+                if(!paused && !gameOver){
+
+                    [...leftTraffic,...rightTraffic]
+                    .forEach(car=>{
+
+                        car.y += speed;
+
+                        if(car.y > HEIGHT){
+
+                            car.y =
+                                Math.random()*-700-400;
+
+                            if(leftTraffic.includes(car)){
+
+                                car.x =
+                                leftLanes[
+                                    Math.floor(Math.random()*2)
+                                ];
+
+                                car.img =
+                                leftCars[
+                                    Math.floor(Math.random()*2)
+                                ];
+
+                                score++;
+
+                                if(score % 5 === 0){
+
+                                    speed++;
+
+                                }
+
+                            }else{
+
+                                car.x =
+                                rightLanes[
+                                    Math.floor(Math.random()*2)
+                                ];
+
+                                car.img =
+                                rightCars[
+                                    Math.floor(Math.random()*2)
+                                ];
+
+                            }
+
+                        }
+
+                        ctx.drawImage(
+                            car.img,
+                            car.x,
+                            car.y,
+                            80,
+                            120
+                        );
+
+                        // BETTER COLLISION
+
+                        if(
+
+                            collide(
+
+                                playerX,
+                                playerY,
+                                80,
+                                120,
+
+                                car.x,
+                                car.y,
+                                80,
+                                120
+
+                            )
+
+                        ){
+
+                            gameOver = true;
+
+                            showGameOver();
+
+                        }
+
+                    });
+
+                }else{
+
+                    [...leftTraffic,...rightTraffic]
+                    .forEach(car=>{
+
+                        ctx.drawImage(
+                            car.img,
+                            car.x,
+                            car.y,
+                            80,
+                            120
+                        );
+
+                    });
+
+                }
+
+                // POINTER
+
+                ctx.beginPath();
+
+                ctx.arc(
+                    fingerX,
+                    fingerY,
+                    10,
+                    0,
+                    Math.PI*2
+                );
+
+                ctx.fillStyle="yellow";
+
+                ctx.shadowBlur=20;
+                ctx.shadowColor="yellow";
+
+                ctx.fill();
+
+                ctx.shadowBlur=0;
+
+                // HUD
+
+                document.getElementById(
+                    "scoreBox"
+                ).innerText =
+                "SCORE : " + score;
+
+                document.getElementById(
+                    "speedBox"
+                ).innerText =
+                "SPEED : " + speed;
+
+            }
+
+            requestAnimationFrame(
+                gameLoop
+            );
+
+        }
+
+        gameLoop();
+
+    </script>
+
+</body>
+
+</html>
